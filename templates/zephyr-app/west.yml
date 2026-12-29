@@ -1,0 +1,51 @@
+# West manifest for the Sentinel common-interface example app.
+# SPDX-License-Identifier: MIT
+#
+#   west init -l templates/zephyr-app   # from repo root, or copy this tree
+#   west update
+#   west zephyr-export
+#   west packages pip --install
+#
+# Pin matches CI / docs: Zephyr v4.5.1 (ESP32-P4 needs ≥ 4.4; fw-sentinel-master
+# floats on main — we pin a stable release that still supports P4).
+#
+# Build:
+#   west build -b native_sim -p always
+#   west build -b native_sim -t run
+#
+# Cross (requires matching Zephyr SDK toolchain):
+#   west build -b nucleo_u575zi_q -p always
+
+manifest:
+  self:
+    path: .
+
+  remotes:
+    - name: zephyrproject
+      url-base: https://github.com/zephyrproject-rtos
+    - name: aderbtech
+      url-base: https://github.com/AderbTech
+
+  projects:
+    - name: zephyr
+      remote: zephyrproject
+      revision: v4.5.1
+      import:
+        # Enough for native_sim + STM32U5; add hal_espressif for ESP32-P4.
+        name-allowlist:
+          - cmsis
+          - cmsis_6
+          - hal_stm32
+          - hal_espressif
+          - mbedtls
+          - mcuboot
+          - segger
+          - zcbor
+
+    # When developing against a local checkout of this repo, prefer:
+    #   west config manifest.group-filter -- -aderbtech
+    # and pass -DZEPHYR_EXTRA_MODULES=/path/to/fw-sentinel-common-interface
+    - name: fw-sentinel-common-interface
+      remote: aderbtech
+      revision: cursor/sentinel-common-interface-cc25
+      path: modules/lib/sentinel_common

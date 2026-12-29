@@ -1,0 +1,382 @@
+{
+  "spec": "SEN-PRO-001",
+  "revision": "0.9",
+  "description": "Golden COMBUS Rev 0.9 wire frames shared by C firmware tests and Sentinel Workbench Dart tests",
+  "crc": {
+    "algorithm": "CRC-16/CCITT-FALSE",
+    "poly": "0x1021",
+    "init": "0xFFFF",
+    "reflect_in": false,
+    "reflect_out": false,
+    "xorout": "0x0000",
+    "covers": "header+payload (not sync)",
+    "wire_endian": "little"
+  },
+  "frame": {
+    "sync": ["0xA5", "0x58"],
+    "max_frame": 32,
+    "max_payload": 24,
+    "seal": false,
+    "notes": "DEC-68/71: COMBUS seal dropped; all 24 payload octets are data"
+  },
+  "vectors": [
+    {
+      "id": "crc_poll_addr_269",
+      "name": "POLL request to address 269 (spec example)",
+      "direction": "C→N",
+      "addr": 269,
+      "cmd": 1,
+      "payload_hex": "",
+      "wire_hex": "A5580D01010047B9",
+      "crc": "0xB947",
+      "decoded": {
+        "addr": 269,
+        "cmd": 1,
+        "cmd_name": "POLL",
+        "len": 0
+      }
+    },
+    {
+      "id": "crc_poll_reply_269",
+      "name": "POLL reply from address 269 (spec example)",
+      "direction": "N→C",
+      "addr": 269,
+      "cmd": 129,
+      "payload_hex": "002000",
+      "wire_hex": "A5580D018103002000DF4B",
+      "crc": "0x4BDF",
+      "decoded": {
+        "addr": 269,
+        "cmd": 129,
+        "cmd_name": "POLL",
+        "len": 3,
+        "endpoints": 0,
+        "flags": 32,
+        "flags_names": ["BOOT"],
+        "ev_seq": 0
+      }
+    },
+    {
+      "id": "identify_unenrolled",
+      "name": "IDENTIFY request to unenrolled address 3",
+      "direction": "C→N",
+      "addr": 3,
+      "cmd": 2,
+      "payload_hex": "",
+      "wire_hex": "A558030002007E79",
+      "crc": "0x797E",
+      "decoded": {
+        "addr": 3,
+        "cmd": 2,
+        "cmd_name": "IDENTIFY",
+        "len": 0
+      }
+    },
+    {
+      "id": "identify_reply_sh009",
+      "name": "IDENTIFY reply from unenrolled SH009",
+      "direction": "N→C",
+      "addr": 3,
+      "cmd": 130,
+      "payload_hex": "098003D501000001AABBCCDDEEFF112233445566",
+      "wire_hex": "A55803008214098003D501000001AABBCCDDEEFF1122334455665936",
+      "crc": "0x3659",
+      "decoded": {
+        "addr": 3,
+        "cmd": 130,
+        "cmd_name": "IDENTIFY",
+        "len": 20,
+        "product_id": 9,
+        "caps": 896,
+        "caps_names": ["CLIMATE", "LEAK", "TELEMETRY"],
+        "zone_mask": 213,
+        "fw_major": 1,
+        "fw_minor": 0,
+        "fw_patch": 0,
+        "hw_rev": 1,
+        "uid_hex": "AABBCCDDEEFF112233445566"
+      }
+    },
+    {
+      "id": "set_config_assign_addr",
+      "name": "SET_CONFIG address assignment (offset 0 → addr 10)",
+      "direction": "C→N",
+      "addr": 3,
+      "cmd": 5,
+      "payload_hex": "00000A00",
+      "wire_hex": "A5580300050400000A0087DC",
+      "crc": "0xDC87",
+      "decoded": {
+        "addr": 3,
+        "cmd": 5,
+        "cmd_name": "SET_CONFIG",
+        "len": 4,
+        "cfg_offset": 0,
+        "assigned_addr": 10
+      }
+    },
+    {
+      "id": "set_config_sound_cal",
+      "name": "SET_CONFIG sound calibration (DEC-154)",
+      "direction": "C→N",
+      "addr": 10,
+      "cmd": 5,
+      "payload_hex": "10000F000001",
+      "wire_hex": "A5580A00050610000F0000012842",
+      "crc": "0x4228",
+      "decoded": {
+        "addr": 10,
+        "cmd": 5,
+        "cmd_name": "SET_CONFIG",
+        "len": 6,
+        "cfg_offset": 16,
+        "sound_offset_dB10": 15,
+        "sound_gain_q88": 256
+      }
+    },
+    {
+      "id": "get_telemetry_req",
+      "name": "GET_TELEMETRY request",
+      "direction": "C→N",
+      "addr": 10,
+      "cmd": 3,
+      "payload_hex": "",
+      "wire_hex": "A5580A00030038B9",
+      "crc": "0xB938",
+      "decoded": {
+        "addr": 10,
+        "cmd": 3,
+        "cmd_name": "GET_TELEMETRY",
+        "len": 0
+      }
+    },
+    {
+      "id": "get_telemetry_sh009",
+      "name": "GET_TELEMETRY SH009 20-octet reply",
+      "direction": "N→C",
+      "addr": 10,
+      "cmd": 131,
+      "payload_hex": "40000500EA002C0150C300E803002C0100000000",
+      "wire_hex": "A5580A00831440000500EA002C0150C300E803002C01000000003441",
+      "crc": "0x4134",
+      "decoded": {
+        "addr": 10,
+        "cmd": 131,
+        "cmd_name": "GET_TELEMETRY",
+        "len": 20,
+        "product": "SH009",
+        "status": 64,
+        "fault": 0,
+        "ev_seq": 5,
+        "zone": 0,
+        "temp_c10": 234,
+        "rh_10": 300,
+        "pressure_pa": 50000,
+        "lux": 1000,
+        "sound_dB10": 300,
+        "reserved": [0, 0, 0, 0]
+      }
+    },
+    {
+      "id": "get_telemetry_sh008",
+      "name": "GET_TELEMETRY SH008 20-octet reply",
+      "direction": "N→C",
+      "addr": 11,
+      "cmd": 131,
+      "payload_hex": "4800020500000000000000000000000000000000",
+      "wire_hex": "A5580B0083144800020500000000000000000000000000000000C058",
+      "crc": "0x58C0",
+      "decoded": {
+        "addr": 11,
+        "cmd": 131,
+        "cmd_name": "GET_TELEMETRY",
+        "len": 20,
+        "product": "SH008",
+        "status": 72,
+        "fault": 0,
+        "ev_seq": 2,
+        "zone_bits": 5
+      }
+    },
+    {
+      "id": "locate_req",
+      "name": "LOCATE request (10 seconds)",
+      "direction": "C→N",
+      "addr": 10,
+      "cmd": 7,
+      "payload_hex": "0A",
+      "wire_hex": "A5580A0007010A4940",
+      "crc": "0x4049",
+      "decoded": {
+        "addr": 10,
+        "cmd": 7,
+        "cmd_name": "LOCATE",
+        "len": 1,
+        "seconds": 10
+      }
+    },
+    {
+      "id": "locate_reply",
+      "name": "LOCATE reply (status OK)",
+      "direction": "N→C",
+      "addr": 10,
+      "cmd": 135,
+      "payload_hex": "00",
+      "wire_hex": "A5580A0087010059DA",
+      "crc": "0xDA59",
+      "decoded": {
+        "addr": 10,
+        "cmd": 135,
+        "cmd_name": "LOCATE",
+        "len": 1,
+        "status": 0
+      }
+    },
+    {
+      "id": "nack_bad_cmd",
+      "name": "NACK bad command",
+      "direction": "N→C",
+      "addr": 10,
+      "cmd": 255,
+      "payload_hex": "01",
+      "wire_hex": "A5580A00FF0101D1BB",
+      "crc": "0xBBD1",
+      "decoded": {
+        "addr": 10,
+        "cmd": 255,
+        "cmd_name": "NACK",
+        "len": 1,
+        "reason": 1,
+        "reason_name": "bad_cmd"
+      }
+    },
+    {
+      "id": "telem_sh002_key",
+      "name": "GET_TELEMETRY SH002 keypad (DRAFT layout)",
+      "direction": "N→C",
+      "addr": 18,
+      "cmd": 131,
+      "product_id": 2,
+      "layout": "DRAFT",
+      "payload_hex": "400000020B003200000000000000000000000000",
+      "wire_hex": "A55812008314400000020B003200000000000000000000000000CFEC",
+      "crc": "0xECCF",
+      "decoded": {
+        "product": "SH002",
+        "status": 64,
+        "endpoints": 2,
+        "last_key": 11,
+        "backlight": 50
+      }
+    },
+    {
+      "id": "telem_sh007_break",
+      "name": "GET_TELEMETRY SH007 glass-break (DRAFT)",
+      "direction": "N→C",
+      "addr": 12,
+      "cmd": 131,
+      "product_id": 7,
+      "layout": "DRAFT",
+      "payload_hex": "0800000100000000000000000000000000000000",
+      "wire_hex": "A5580C00831408000001000000000000000000000000000000006FD3",
+      "crc": "0xD36F",
+      "decoded": {
+        "product": "SH007",
+        "status": 8,
+        "endpoints": 1
+      }
+    },
+    {
+      "id": "telem_sh010_motion",
+      "name": "GET_TELEMETRY SH010 Eye Dual motion (DRAFT)",
+      "direction": "N→C",
+      "addr": 13,
+      "cmd": 131,
+      "product_id": 10,
+      "layout": "DRAFT",
+      "payload_hex": "0800000146410000000000000000000000000000",
+      "wire_hex": "A5580D00831408000001464100000000000000000000000000000A2C",
+      "crc": "0x2C0A",
+      "decoded": {
+        "product": "SH010",
+        "status": 8,
+        "endpoints": 1,
+        "pir_level": 70,
+        "mw_level": 65
+      }
+    },
+    {
+      "id": "telem_sh011_break",
+      "name": "GET_TELEMETRY SH011 Vector beam break (DRAFT)",
+      "direction": "N→C",
+      "addr": 14,
+      "cmd": 131,
+      "product_id": 11,
+      "layout": "DRAFT",
+      "payload_hex": "400000015C2D0000000000000000000000000000",
+      "wire_hex": "A5580E008314400000015C2D0000000000000000000000000000D70C",
+      "crc": "0x0CD7",
+      "decoded": {
+        "product": "SH011",
+        "status": 64,
+        "endpoints": 1,
+        "alignment_q": 92,
+        "distance_dm": 45
+      }
+    },
+    {
+      "id": "telem_sh012_occupied",
+      "name": "GET_TELEMETRY SH012 Eye Pro occupied (DRAFT)",
+      "direction": "N→C",
+      "addr": 15,
+      "cmd": 131,
+      "product_id": 12,
+      "layout": "DRAFT",
+      "payload_hex": "0800000258010000000000000000000000000000",
+      "wire_hex": "A5580F008314080000025801000000000000000000000000000017AB",
+      "crc": "0xAB17",
+      "decoded": {
+        "product": "SH012",
+        "status": 8,
+        "endpoints": 2,
+        "confidence": 88,
+        "direction": 1
+      }
+    },
+    {
+      "id": "telem_sh013_lamp_motion",
+      "name": "GET_TELEMETRY SH013 Flood lamp+motion (DRAFT header)",
+      "direction": "N→C",
+      "addr": 16,
+      "cmd": 131,
+      "product_id": 13,
+      "layout": "DRAFT",
+      "payload_hex": "4000000500000000000000000000000000000000",
+      "wire_hex": "A55810008314400000050000000000000000000000000000000055A4",
+      "crc": "0xA455",
+      "decoded": {
+        "product": "SH013",
+        "status": 64,
+        "endpoints": 5
+      }
+    },
+    {
+      "id": "telem_sh014_open_shock",
+      "name": "GET_TELEMETRY SH014 Contact Plus open+shock (DRAFT)",
+      "direction": "N→C",
+      "addr": 17,
+      "cmd": 131,
+      "product_id": 14,
+      "layout": "DRAFT",
+      "payload_hex": "0800000301000000000000000000000000000000",
+      "wire_hex": "A558110083140800000301000000000000000000000000000000EA59",
+      "crc": "0x59EA",
+      "decoded": {
+        "product": "SH014",
+        "status": 8,
+        "endpoints": 3,
+        "imu_present": 1
+      }
+    }
+  ]
+}

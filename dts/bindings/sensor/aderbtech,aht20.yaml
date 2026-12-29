@@ -1,0 +1,8 @@
+# Copyright (c) 2026 AderbTech
+# SPDX-License-Identifier: MIT
+
+description: Aosong AHT20 temperature and humidity sensor
+
+compatible: "aderbtech,aht20"
+
+include: [sensor-device.yaml, i2c-device.yaml]

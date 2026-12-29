@@ -1,0 +1,10 @@
+# Zephyr out-of-tree module: sentinel_common
+# Consume via west.yml:
+#   - name: fw-sentinel-common-interface
+#     path: modules/lib/sentinel_common
+name: sentinel_common
+build:
+  cmake: .
+  kconfig: Kconfig
+  settings:
+    dts_root: .

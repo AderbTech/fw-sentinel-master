@@ -1,0 +1,48 @@
+/*
+ * Default overlay for STM32-class boards that expose lpuart1 / i2c1 / spi1.
+ * Prefer a board-specific overlay (e.g. native_sim.overlay) when present.
+ */
+
+/ {
+	aliases {
+		combus = &combus0;
+	};
+};
+
+&lpuart1 {
+	status = "okay";
+	current-speed = <38400>;
+
+	combus0: combus {
+		compatible = "aderbtech,sentinel-combus";
+		de-gpios = <&gpiob 1 GPIO_ACTIVE_HIGH>;
+		bus-address = <3>;
+		product-id = <9>;
+		role = "slave";
+	};
+};
+
+&i2c1 {
+	status = "okay";
+	clock-frequency = <I2C_BITRATE_STANDARD>;
+
+	aht20: aht20@38 {
+		compatible = "aderbtech,aht20";
+		reg = <0x38>;
+	};
+
+	ens160: ens160@52 {
+		compatible = "aderbtech,ens160";
+		reg = <0x52>;
+	};
+
+	spl07: spl07@76 {
+		compatible = "aderbtech,spl07-003";
+		reg = <0x76>;
+	};
+
+	veml7700: veml7700@10 {
+		compatible = "aderbtech,veml7700";
+		reg = <0x10>;
+	};
+};

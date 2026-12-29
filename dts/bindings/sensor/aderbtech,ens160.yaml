@@ -1,0 +1,14 @@
+# Copyright (c) 2026 AderbTech
+# SPDX-License-Identifier: MIT
+
+description: ScioSense ENS160 digital metal-oxide multi-gas sensor
+
+compatible: "aderbtech,ens160"
+
+include: [sensor-device.yaml, i2c-device.yaml]
+
+properties:
+  int-gpios:
+    type: phandle-array
+    required: false
+    description: Optional ENS160 interrupt (I2C_IRQ1)

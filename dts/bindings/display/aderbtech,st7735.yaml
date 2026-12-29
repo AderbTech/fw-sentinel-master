@@ -1,0 +1,27 @@
+# Copyright (c) 2026 AderbTech
+# SPDX-License-Identifier: MIT
+
+description: Sitronix ST7735 SPI TFT LCD controller (1.8"/1.9")
+
+compatible: "aderbtech,st7735"
+
+include: [display-controller.yaml, spi-device.yaml]
+
+properties:
+  dc-gpios:
+    type: phandle-array
+    required: true
+    description: Data/command select GPIO
+
+  reset-gpios:
+    type: phandle-array
+    required: false
+    description: Optional hardware reset GPIO
+
+  width:
+    type: int
+    default: 128
+
+  height:
+    type: int
+    default: 160

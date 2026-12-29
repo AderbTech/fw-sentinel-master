@@ -1,0 +1,26 @@
+# -----------------------------------------------------------------------------
+# Consume fw-sentinel-common-interface from a bare-metal STM32U375 CMake project
+# (FW-SENTINEL-ZONE / FW-SENTINEL-ATMO). Paste into your top-level CMakeLists.txt.
+# -----------------------------------------------------------------------------
+
+include(FetchContent)
+
+# Option A — FetchContent (pinned tag/commit)
+FetchContent_Declare(
+  sentinel_common
+  GIT_REPOSITORY https://github.com/AderbTech/fw-sentinel-common-interface.git
+  GIT_TAG        main
+)
+FetchContent_MakeAvailable(sentinel_common)
+
+# Option B — git submodule at third_party/sentinel_common
+# add_subdirectory(third_party/sentinel_common)
+
+# Link the umbrella (combus + drivers) or pick targets individually:
+#   AderbTech::sentinel_common
+#   AderbTech::sentinel_combus
+#   AderbTech::sentinel_drivers
+target_link_libraries(your_firmware_target PRIVATE AderbTech::sentinel_common)
+
+# Host / Workbench consumers share the golden vectors at:
+#   ${sentinel_common_SOURCE_DIR}/test_vectors/combus_v09.json
