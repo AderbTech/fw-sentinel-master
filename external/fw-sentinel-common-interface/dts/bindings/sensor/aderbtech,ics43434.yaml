@@ -1,0 +1,27 @@
+# Copyright (c) 2026 AderbTech
+# SPDX-License-Identifier: MIT
+
+description: TDK InvenSense ICS-43434 I2S digital microphone
+
+compatible: "aderbtech,ics43434"
+
+include: [base.yaml]
+
+properties:
+  i2s-device:
+    type: phandle
+    required: false
+    description: >
+      Optional phandle to the I2S controller providing 24-bit PCM.
+      The portable core consumes PCM buffers from the application; this
+      property documents the board wiring when an I2S controller is present.
+
+  sound-offset-db10:
+    type: int
+    default: 0
+    description: Workbench calibration offset in 0.1 dB (DEC-154)
+
+  cal-gain-q88:
+    type: int
+    default: 256
+    description: Workbench calibration gain in Q8.8 (256 = 1.0)

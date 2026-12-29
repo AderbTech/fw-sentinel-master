@@ -1,0 +1,40 @@
+# West manifest for FW-001 Sentinel Master.
+# SPDX-License-Identifier: MIT
+#
+# Preferred build (Zephyr as west manifest, this app as -s):
+#   west init --mr v4.5.1
+#   west update hal_espressif cmsis cmsis_6 mbedtls mcuboot zcbor segger
+#   west build -b jc_esp32p4_m3_dev/esp32p4/hpcore -s /path/to/this/repo -p always -- \
+#     -DBOARD_ROOT=/path/to/this/repo \
+#     -DZEPHYR_EXTRA_MODULES=/path/to/this/repo/external/fw-sentinel-common-interface
+#
+# Or from this repo (west.yml self):
+#   west init -l .
+#   west update
+#
+# The common interface is vendored at external/fw-sentinel-common-interface
+# (git subtree) because the private repo is not fetchable from GitHub Actions
+# without a secret. Update via scripts/update-common-interface.sh.
+
+manifest:
+  self:
+    path: .
+
+  remotes:
+    - name: zephyrproject-rtos
+      url-base: https://github.com/zephyrproject-rtos
+
+  projects:
+    - name: zephyr
+      remote: zephyrproject-rtos
+      revision: v4.5.1
+      import:
+        name-allowlist:
+          - cmsis_6
+          - cmsis
+          - hal_espressif
+          - mbedtls
+          - mcuboot
+          - net-tools
+          - segger
+          - zcbor

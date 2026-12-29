@@ -1,0 +1,74 @@
+/*
+ * Nucleo-U575ZI-Q overlay — STM32U5 stand-in for SH00x STM32U375 nodes.
+ * Instantiates every aderbtech,* binding on real SoC peripherals.
+ */
+
+/ {
+	aliases {
+		combus = &combus0;
+		aht20 = &aht20;
+		ens160 = &ens160;
+		spl07 = &spl07;
+		veml7700 = &veml7700;
+		ics43434 = &ics43434;
+		st7735 = &st7735;
+	};
+
+	ics43434: ics43434 {
+		compatible = "aderbtech,ics43434";
+		sound-offset-db10 = <0>;
+		cal-gain-q88 = <256>;
+	};
+};
+
+&lpuart1 {
+	status = "okay";
+	current-speed = <38400>;
+
+	combus0: combus {
+		compatible = "aderbtech,sentinel-combus";
+		de-gpios = <&gpiob 1 GPIO_ACTIVE_HIGH>;
+		bus-address = <3>;
+		product-id = <9>;
+		role = "slave";
+	};
+};
+
+&i2c1 {
+	status = "okay";
+	clock-frequency = <I2C_BITRATE_STANDARD>;
+
+	aht20: aht20@38 {
+		compatible = "aderbtech,aht20";
+		reg = <0x38>;
+	};
+
+	ens160: ens160@52 {
+		compatible = "aderbtech,ens160";
+		reg = <0x52>;
+	};
+
+	spl07: spl07@76 {
+		compatible = "aderbtech,spl07-003";
+		reg = <0x76>;
+	};
+
+	veml7700: veml7700@10 {
+		compatible = "aderbtech,veml7700";
+		reg = <0x10>;
+	};
+};
+
+&spi1 {
+	status = "okay";
+
+	st7735: st7735@0 {
+		compatible = "aderbtech,st7735";
+		reg = <0>;
+		spi-max-frequency = <8000000>;
+		dc-gpios = <&gpiod 15 GPIO_ACTIVE_HIGH>;
+		reset-gpios = <&gpioe 0 GPIO_ACTIVE_LOW>;
+		width = <128>;
+		height = <160>;
+	};
+};
