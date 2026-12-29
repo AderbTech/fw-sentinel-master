@@ -1,38 +1,59 @@
-# FW-001 SENTINEL-MASTER
+# fw-sentinel-master
 
 Zephyr RTOS **COMBUS master** bench-test firmware for the Guition **JC-ESP32P4-M3-DEV**
 (ESP32-P4 dual-core RISC-V + ESP32-C6 coprocessor, 32 MB PSRAM, 16 MB Flash).
 
-Implements **SEN-PRO-001 Rev 0.9** (unencrypted bus, serial-number addressing, enrolled-only
-polling) with a portable C11 codec that also builds and tests on the host.
+COMBUS wire formats, CRC, master/slave engines, and node payloads come from the shared
+library **`fw-sentinel-common-interface`** (vendored at
+`external/fw-sentinel-common-interface`). This repo keeps board support, RS-485/Zephyr
+transport, shell CLI, virtual sim nodes, and thin local shims only.
 
 | Item | Value |
 |---|---|
 | Target board | `jc_esp32p4_m3_dev/esp32p4/hpcore` |
+| Zephyr | **v4.5.1** (matches common module) |
+| Zephyr SDK | **1.0.1** |
 | Bus | RS-485 COMBUS, **38400 8N1**, reply timeout **15 ms** |
 | Console | USB Serial/JTAG Zephyr Shell |
-| Specs | SEN-DKS-001, SEN-FW-001/002, SEN-PRO-001/002/004 |
-
-> Rev 0.9 decisions win over older DIP / seal wording: **no DIP switches**, **no COMBUS seal**
-> (`DEC-61`, `DEC-68`–`DEC-73`, `DEC-123`).
+| Shared lib | `external/fw-sentinel-common-interface` @ see `.rev` |
 
 ---
 
 ## Repository layout
 
 ```
-├── boards/aderbtech/jc_esp32p4_m3_dev/   # Out-of-tree board (pins / DTS only)
-├── boards/esp32p4_function_ev_board.overlay
-├── lib/combus/                         # Portable C11 codec + master core
-├── src/                                # RS-485, poll loop, sim nodes, shell CLI
-├── tests/                              # Host CTest unit tests
-├── west.yml
-├── prj.conf
+├── boards/aderbtech/jc_esp32p4_m3_dev/     # Out-of-tree board (pins / DTS only)
+├── external/fw-sentinel-common-interface/ # Vendored shared lib (do not edit)
+├── external/fw-sentinel-common-interface.rev
+├── scripts/update-common-interface.sh
+├── src/                                   # Transport, sim (slave engine), shell, shims
+├── tests/                                 # Host CTest (golden vectors + shim)
+├── west.yml                               # Pins Zephyr v4.5.1
 └── .github/workflows/build-zephyr.yml
 ```
 
-Hardware pins live **only** in board DTS / overlays. Core protocol code under `lib/combus/`
-includes **zero** Zephyr headers so the same sources run on PC and on the P4.
+Hardware pins live **only** in board DTS / overlays. Protocol code lives in the shared
+module (`CONFIG_SENTINEL_COMBUS` + `CONFIG_SENTINEL_COMBUS_MASTER` /
+`CONFIG_SENTINEL_COMBUS_SLAVE`).
+
+---
+
+## Shared library (vendored subtree)
+
+The common repo is **private**, so CI cannot `west`/`git` fetch it without a secret.
+It is vendored with `git subtree add --squash` and pinned in
+`external/fw-sentinel-common-interface.rev`.
+
+```bash
+# Update to a newer common commit (maintainers only)
+scripts/update-common-interface.sh de24e341e6ad3d36a6785044c8d836ab1ecc7813
+# or: scripts/update-common-interface.sh cursor/sentinel-common-interface-cc25
+```
+
+**Do not edit files under `external/fw-sentinel-common-interface/`.**
+
+Zephyr consumes it as an out-of-tree module via `ZEPHYR_EXTRA_MODULES` (set in
+`CMakeLists.txt`).
 
 ---
 
@@ -42,22 +63,20 @@ includes **zero** Zephyr headers so the same sources run on PC and on the P4.
 |---|---|---|
 | COMBUS UART1 TX | **26** | On-board MAX485 |
 | COMBUS UART1 RX | **27** | On-board MAX485 |
-| COMBUS DE/RE | **2** (JP1) | *Optional software DE* for an external transceiver. On-board MAX485 already auto-generates DE/RE in hardware (74LVC1G132 one-shot) — no direction GPIO on the bus connector. |
-| Heartbeat LED | **1** (JP1) | Board has **no** user LED; wire an external LED + resistor to JP1 GPIO1, or ignore. |
-| USB console | USB-Serial/JTAG | Native USB-C (`303A:1001`). Prefer this port for the Zephyr shell. |
-| Alt. UART0 console | 37 TX / 38 RX | CH340C USB-C bridge (optional). |
-| BOOT button | 35 | Active low (also ETH RMII TXD1 — fine if Ethernet unused). |
+| COMBUS DE/RE | **2** (JP1) | Optional software DE for an external transceiver. On-board MAX485 auto-generates DE/RE in hardware. |
+| Heartbeat LED | **1** (JP1) | No on-board user LED — wire external or ignore. |
+| USB console | USB-Serial/JTAG | Native USB-C (`303A:1001`). |
+| Alt. UART0 | 37 TX / 38 RX | CH340C USB-C bridge (optional). |
+| BOOT button | 35 | Active low. |
 
-**Remap pins:** edit `boards/aderbtech/jc_esp32p4_m3_dev/jc_esp32p4_m3_dev_hpcore.dts`
-and `*-pinctrl.dtsi`, or drop an `app.overlay`. Migrating to ESP32-S31 / SH001 is a **new
-board overlay only** — do not put GPIO numbers in `src/` or `lib/combus/`.
-
-RS-485 connector (MX1.25 4-pin): A/B per Guition silk; pair with a USB–RS-485 dongle or
-loopback TX↔RX for `combus loopback`.
+Remap pins in the board DTS / `app.overlay`. Migrating to ESP32-S31 / SH001 is a new
+board overlay only.
 
 ---
 
-## Host unit tests (no Zephyr)
+## Host unit tests
+
+Runs the shared golden vectors (`test_vectors/combus_v09.json`) plus thin local shim tests:
 
 ```bash
 cmake -S tests -B tests/build -DCMAKE_BUILD_TYPE=Debug
@@ -65,63 +84,44 @@ cmake --build tests/build
 ctest --test-dir tests/build --output-on-failure
 ```
 
-Coverage: CRC-16/CCITT-FALSE (SEN-PRO-001 vectors), 24-byte payload, stream resync on
-`A5 58`, Address **3** discovery helpers, address allocation from **10**, enrolled-only
-poll cursor, NACK parsing.
-
 ---
 
 ## Zephyr: init / build / flash
 
-Requires [West](https://docs.zephyrproject.org/latest/develop/west/index.html) and
-[Zephyr SDK ≥ 1.0](https://docs.zephyrproject.org/latest/develop/toolchains/zephyr_sdk.html)
-(RISC-V toolchain). ESP32-P4 support needs Zephyr **≥ 4.4** / `main`. Also:
+Requires West, Zephyr **v4.5.1**, SDK **1.0.1** (RISC-V), and
 `pip install west ninja 'esptool>=5.0.2'`.
 
 ```bash
-# Recommended: Zephyr as the west manifest, this app as -s source
 mkdir -p ~/zephyrproject && cd ~/zephyrproject
-west init --mr main
+west init --mr v4.5.1
 west update hal_espressif cmsis cmsis_6 mbedtls mcuboot zcbor segger
 west zephyr-export
 export ZEPHYR_BASE=$PWD/zephyr
 
-# Preferred Guition board target (BOARD_ROOT = this repo)
-west build -b jc_esp32p4_m3_dev/esp32p4/hpcore -s /path/to/FW-001-SENTINEL-MASTER -p always -- \
-  -DBOARD_ROOT=/path/to/FW-001-SENTINEL-MASTER
+APP=/path/to/fw-sentinel-master
+west build -b jc_esp32p4_m3_dev/esp32p4/hpcore -s "$APP" -p always -- \
+  -DBOARD_ROOT="$APP" \
+  -DZEPHYR_EXTRA_MODULES="$APP/external/fw-sentinel-common-interface"
 
-# Flash (USB-Serial/JTAG). If the chip stays in download mode:
 west flash
 # or: west flash --reset-type watchdog-reset
 ```
 
-Alternatively, from this repo: `west init -l .` then `west update` (uses `west.yml`).
+Artifacts: `build/zephyr/zephyr.bin` / `.elf`.
 
-**Fallback** (stock Espressif Function-EV board definition + Guition pin overlay):
-
-```bash
-west build -b esp32p4_function_ev_board/esp32p4/hpcore -s /path/to/FW-001-SENTINEL-MASTER -p always -- \
-  -DBOARD_ROOT=/path/to/FW-001-SENTINEL-MASTER \
-  -DEXTRA_DTC_OVERLAY_FILE=/path/to/FW-001-SENTINEL-MASTER/boards/esp32p4_function_ev_board.overlay
-```
-
-Artifacts: `build/zephyr/zephyr.bin` / `.elf` / `.hex`.
-
-Silicon note: many JC modules are **rev &lt; 3.0 (v1.3)** — this board locks **360 MHz** and
-`SOC_ESP32P4_REV_1_3`. Rev ≥ 3.0 boards need a different Zephyr board variant (400 MHz).
+Silicon note: many JC modules are **rev &lt; 3.0 (v1.3)** — this board locks **360 MHz**.
 
 ---
 
 ## Bench-test walkthrough
 
-1. Flash the firmware; open a serial terminal on the **USB-Serial/JTAG** port (any baud).
-2. You should see `sentinel>` shell prompt.
-3. `sentinel info` — board, SoC, firmware, uptime, bus config.
-4. Enable virtual nodes (no physical slaves required):
+1. Flash; open a serial terminal on **USB-Serial/JTAG**.
+2. `sentinel info`
+3. Without physical nodes:
 
    ```
    combus sim on
-   combus discover          # IDENTIFY on reserved address 3
+   combus discover
    combus enroll d39a9a9a9a9a9a9a9a9a9a01
    combus enroll 080808080808080808080808 10
    combus enroll 090909090909090909090909 11
@@ -129,45 +129,55 @@ Silicon note: many JC modules are **rev &lt; 3.0 (v1.3)** — this board locks *
    combus nodes
    combus poll 10
    combus poll_all
-   combus identify 11
-   combus locate 10 3
-   combus status
    ```
 
-5. With a physical RS-485 loopback (TX tied to RX, or transceiver echo):
-   `combus loopback`
-6. Raw frame poke: `combus raw A5580A000100xxxx` (or header-only form; CRC computed if you
-   pass ADDR/CMD/LEN/DATA without sync — see `combus raw -h` / command help).
+4. Loopback: `combus loopback`
+5. Pause/resume background enrolled-only poll: `combus pause` / `combus resume`
 
-Background poll loop polls **enrolled addresses only** (`DEC-72`). Pause/resume with
-`combus pause` / `combus resume`.
+Virtual sim nodes use the **shared `combus_slave` engine**.
 
-### Shell command summary
+### Shell commands
 
 | Command | Purpose |
 |---|---|
-| `sentinel info` | Board / FW / bus / uptime |
+| `sentinel info` | Board / FW / common lib / bus |
 | `combus status` | TX/RX/CRC/timeout + enrol count |
-| `combus nodes` | Enrolled UID96 → addr, link, STATUS/FAULT |
-| `combus discover` | Query unenrolled address **3** |
+| `combus nodes` | Enrolled UID96 → addr, link, last POLL |
+| `combus discover` | IDENTIFY on address **3** |
 | `combus enroll <uid96_hex> [addr]` | Direct serial entry; next free ≥ **10** |
-| `combus poll <addr>` / `poll_all` | One-shot POLL |
+| `combus poll <addr>` / `poll_all` | POLL |
 | `combus identify <addr>` | IDENTIFY |
 | `combus locate <addr> [s]` | LOCATE |
 | `combus loopback` | UART/RS-485 self-test |
 | `combus raw <hex>` | Send frame / show reply |
 | `combus sim on\|off` | Virtual SH008/SH009 + addr-3 node |
-| `combus pause` / `resume` | Background enrolled poll loop |
-
-Provisional enrolment assign over address 3 uses `SET_CONFIG` with magic offset `0xFF00`
-until SEN-PRO-001 freezes the handshake bytes.
+| `combus pause` / `resume` | Background poll loop |
 
 ---
 
-## CI
+## Wire-format differences adopted from the shared library
 
-`.github/workflows/build-zephyr.yml` runs host CTest and a full `west build` for
-`jc_esp32p4_m3_dev/esp32p4/hpcore`, uploading `zephyr.bin` / `.elf` / `.hex` artifacts.
+Where this repo previously differed, shared Rev 0.9 behaviour wins:
+
+| Topic | Previous local MVP | Shared (now) |
+|---|---|---|
+| POLL reply | STATUS@D0 + FAULT@D1 (2 octets) | Classic 3 octets: `endpoints`, `flags`, `ev_seq` |
+| Address assign | `SET_CONFIG` magic offset `0xFF00` | `SET_CONFIG` offset **0**, 2-octet LE address |
+| Frame API field | `data[]` | `payload[]` |
+| Reply CMD helper | `combus_cmd_as_reply` | `combus_cmd_reply` |
+| CAP bits in sim IDENTIFY | Ad-hoc | `COMBUS_CAP_*` from shared types |
+
+### Gaps kept as thin local shims
+
+| Gap | Local code | Notes |
+|---|---|---|
+| Direct UID enrol without addr-3 IDENTIFY | `app_master_enrol_uid()` | DEC-123 serial entry when no live node |
+| Prefer-addr enrol for CLI | same | Shared `combus_master_enrol` always allocates next free |
+| Background poll cursor + pause | `app_master` + `poll_loop` | Shared master has no scheduler loop |
+| Last POLL snapshot / link state for CLI | `app_node_view_t` | Shared tracks `fail_cycles`/`present` only |
+| TX/RX/CRC/timeout counters | `bus_stats` | App/transport level |
+| Zephyr UART+DE transport | `bus_transport` | Implements `combus_master_transport_t` |
+| Multi-slave sim mux | `sim_nodes` | Uses shared `combus_slave_handle` |
 
 ---
 

@@ -1,13 +1,12 @@
 #include "poll_loop.h"
-
-#include "rs485.h"
+#include "bus_transport.h"
 
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 
 LOG_MODULE_REGISTER(poll_loop, CONFIG_LOG_DEFAULT_LEVEL);
 
-static combus_master_t *g_master;
+static app_master_t *g_app;
 static struct k_thread poll_thread;
 static K_THREAD_STACK_DEFINE(poll_stack, 4096);
 static k_tid_t poll_tid;
@@ -20,48 +19,41 @@ static void poll_thread_fn(void *a, void *b, void *c)
 
 	while (1) {
 		uint16_t addr;
-		combus_frame_t req;
-		combus_frame_t reply;
-		uint8_t status;
-		uint8_t fault;
+		combus_poll_reply_t pr;
 		int rc;
+		bus_stats_t *st = bus_stats();
 
-		if (g_master == NULL || g_master->poll_paused) {
+		if (g_app == NULL || g_app->poll_paused) {
 			k_sleep(K_MSEC(50));
 			continue;
 		}
 
-		if (!combus_master_next_poll_addr(g_master, &addr)) {
+		if (!app_master_next_poll_addr(g_app, &addr)) {
 			k_sleep(K_MSEC(20));
 			continue;
 		}
 
-		combus_req_poll(&req, addr);
-		rc = rs485_transact(&req, &reply, COMBUS_REPLY_TIMEOUT_MS);
+		rc = combus_master_poll(&g_app->master, addr, &pr);
 		if (rc == COMBUS_OK) {
-			uint8_t reason;
-
-			g_master->stats.rx_frames++;
-			if (combus_is_nack(&reply, &reason)) {
-				g_master->stats.nacks++;
-				combus_master_note_poll_fail(g_master, addr);
-			} else if (combus_parse_poll_reply(&reply, &status, &fault) == COMBUS_OK) {
-				combus_master_note_poll_ok(g_master, addr, status, fault);
-			}
+			st->rx_frames++;
+			app_master_note_poll_ok(g_app, addr, &pr);
+		} else if (rc == COMBUS_ERR_NACK) {
+			st->nacks++;
+			app_master_note_poll_fail(g_app, addr);
+		} else if (rc == COMBUS_ERR_TIMEOUT) {
+			st->timeouts++;
+			app_master_note_poll_fail(g_app, addr);
 		} else {
-			g_master->stats.timeouts++;
-			combus_master_note_poll_fail(g_master, addr);
+			app_master_note_poll_fail(g_app, addr);
 		}
-		g_master->stats.tx_frames++;
 
-		/* Small gap between enrolled polls */
 		k_sleep(K_MSEC(5));
 	}
 }
 
-void poll_loop_init(combus_master_t *master)
+void poll_loop_init(app_master_t *app)
 {
-	g_master = master;
+	g_app = app;
 }
 
 void poll_loop_start(void)
@@ -75,17 +67,17 @@ void poll_loop_start(void)
 
 void poll_loop_set_paused(bool paused)
 {
-	if (g_master != NULL) {
-		g_master->poll_paused = paused;
+	if (g_app != NULL) {
+		g_app->poll_paused = paused;
 	}
 }
 
 bool poll_loop_is_paused(void)
 {
-	return g_master != NULL && g_master->poll_paused;
+	return g_app != NULL && g_app->poll_paused;
 }
 
-combus_master_t *poll_loop_master(void)
+app_master_t *poll_loop_app(void)
 {
-	return g_master;
+	return g_app;
 }

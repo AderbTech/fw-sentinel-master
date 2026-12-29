@@ -1,12 +1,12 @@
 /**
  * @file sim_nodes.h
- * @brief Internal virtual COMBUS responders for bench testing without nodes.
+ * @brief Virtual COMBUS responders using the shared slave engine.
  */
 #ifndef SENTINEL_SIM_NODES_H
 #define SENTINEL_SIM_NODES_H
 
-#include "combus/frame.h"
-
+#include <stddef.h>
+#include <stdint.h>
 #include <stdbool.h>
 
 #ifdef __cplusplus
@@ -17,11 +17,11 @@ void sim_nodes_init(void);
 void sim_nodes_set_enabled(bool on);
 bool sim_nodes_enabled(void);
 
-/** Called after a master TX — may enqueue a reply. */
-void sim_nodes_on_tx(const combus_frame_t *req);
+/** Feed TX wire bytes into each virtual slave; queue reply bytes. */
+void sim_nodes_on_wire_tx(const uint8_t *data, size_t len);
 
-/** Non-blocking: pop a queued sim reply into @p out. Returns 0 if available. */
-int sim_nodes_try_recv(combus_frame_t *out);
+/** Non-blocking pop of one queued reply octet. Returns 0 if available. */
+int sim_nodes_try_rx_byte(uint8_t *out);
 
 #ifdef __cplusplus
 }

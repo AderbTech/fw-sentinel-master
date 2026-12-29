@@ -5,6 +5,9 @@ build-p4/
 tests/build/
 **/build*/
 
+# Vendored tree is tracked; ignore only local scratch under external
+external/*.tmp
+
 # West / Zephyr workspace clones (created beside or under this repo)
 zephyr/
 modules/

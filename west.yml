@@ -1,16 +1,20 @@
-# West manifest for FW-001 Sentinel Master (application as west workspace root).
+# West manifest for FW-001 Sentinel Master.
 # SPDX-License-Identifier: MIT
 #
+# Preferred build (Zephyr as west manifest, this app as -s):
+#   west init --mr v4.5.1
+#   west update hal_espressif cmsis cmsis_6 mbedtls mcuboot zcbor segger
+#   west build -b jc_esp32p4_m3_dev/esp32p4/hpcore -s /path/to/this/repo -p always -- \
+#     -DBOARD_ROOT=/path/to/this/repo \
+#     -DZEPHYR_EXTRA_MODULES=/path/to/this/repo/external/fw-sentinel-common-interface
+#
+# Or from this repo (west.yml self):
 #   west init -l .
 #   west update
-#   west zephyr-export
-#   west packages pip --install
 #
-#   west build -b jc_esp32p4_m3_dev/esp32p4/hpcore -p always
-#
-# Fallback (stock Espressif EV board + Guition pin overlay):
-#   west build -b esp32p4_function_ev_board/esp32p4/hpcore -- \
-#     -DEXTRA_DTC_OVERLAY_FILE=boards/esp32p4_function_ev_board.overlay
+# The common interface is vendored at external/fw-sentinel-common-interface
+# (git subtree) because the private repo is not fetchable from GitHub Actions
+# without a secret. Update via scripts/update-common-interface.sh.
 
 manifest:
   self:
@@ -23,7 +27,7 @@ manifest:
   projects:
     - name: zephyr
       remote: zephyrproject-rtos
-      revision: main
+      revision: v4.5.1
       import:
         name-allowlist:
           - cmsis_6

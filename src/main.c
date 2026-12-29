@@ -1,8 +1,7 @@
+#include "app_master.h"
+#include "bus_transport.h"
 #include "poll_loop.h"
-#include "rs485.h"
 #include "sim_nodes.h"
-
-#include "combus/master.h"
 
 #include <zephyr/drivers/gpio.h>
 #include <zephyr/kernel.h>
@@ -14,21 +13,23 @@ LOG_MODULE_REGISTER(main, CONFIG_LOG_DEFAULT_LEVEL);
 static const struct gpio_dt_spec led = GPIO_DT_SPEC_GET(DT_ALIAS(led0), gpios);
 #endif
 
-static combus_master_t g_master;
+static app_master_t g_app;
+static combus_master_transport_t g_transport;
 
 int main(void)
 {
 	int rc;
 
-	LOG_INF("Sentinel Master FW-001 bench MVP starting");
+	LOG_INF("Sentinel Master FW (shared combus) starting");
 
-	combus_master_init(&g_master);
 	sim_nodes_init();
 
-	rc = rs485_init();
+	rc = bus_transport_init(&g_transport);
 	if (rc != 0) {
-		LOG_ERR("rs485_init failed: %d", rc);
+		LOG_ERR("bus_transport_init failed: %d", rc);
 	}
+
+	app_master_init(&g_app, &g_transport);
 
 #if DT_NODE_EXISTS(DT_ALIAS(led0))
 	if (gpio_is_ready_dt(&led)) {
@@ -36,8 +37,7 @@ int main(void)
 	}
 #endif
 
-	poll_loop_init(&g_master);
-	/* Start paused until nodes are enrolled / sim is enabled */
+	poll_loop_init(&g_app);
 	poll_loop_set_paused(true);
 	poll_loop_start();
 
