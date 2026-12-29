@@ -1,0 +1,294 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'cursor/**']
+  pull_request:
+    branches: [main]
+
+env:
+  # Keep in sync with zephyr/REVISION and templates/zephyr-app/west.yml
+  ZEPHYR_VERSION: v4.5.1
+  ZEPHYR_SDK_VERSION: "1.0.1"
+
+jobs:
+  host-ctest:
+    name: Host CTest (-Wall -Wextra -Werror)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build gcc
+
+      - name: Configure
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DSENTINEL_BUILD_TESTS=ON \
+            -DSENTINEL_WERROR=ON \
+            -DCMAKE_BUILD_TYPE=Debug
+
+      - name: Build
+        run: cmake --build build
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+  golden-vectors-contract:
+    name: Golden vector JSON contract
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Schema smoke
+        run: |
+          python3 <<'PY'
+          import json, sys
+          doc = json.load(open("test_vectors/combus_v09.json"))
+          assert doc["revision"] == "0.9"
+          assert doc["frame"]["seal"] is False
+          assert doc["frame"]["max_payload"] == 24
+          ids = {v["id"] for v in doc["vectors"]}
+          required = {
+              "crc_poll_addr_269", "crc_poll_reply_269",
+              "identify_unenrolled", "identify_reply_sh009",
+              "set_config_assign_addr", "set_config_sound_cal",
+              "get_telemetry_sh009", "get_telemetry_sh008",
+              "locate_req", "nack_bad_cmd",
+              "telem_sh002_key", "telem_sh007_break",
+              "telem_sh010_motion", "telem_sh011_break",
+              "telem_sh012_occupied", "telem_sh013_lamp_motion",
+              "telem_sh014_open_shock",
+          }
+          missing = required - ids
+          assert not missing, missing
+          poll = next(v for v in doc["vectors"] if v["id"] == "crc_poll_addr_269")
+          assert poll["wire_hex"].upper() == "A5580D01010047B9"
+          print("golden contract OK:", len(doc["vectors"]), "vectors")
+          PY
+
+  docs-markdown-links:
+    name: Docs relative Markdown links
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check relative links in authored docs
+        run: |
+          python3 <<'PY'
+          import pathlib, re, sys
+          root = pathlib.Path(".")
+          md_files = [root / "README.md", root / "docs" / "specs" / "README.md"]
+          md_files += sorted((root / "docs").glob("*.md"))
+          link_re = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+          missing = []
+          checked = 0
+          for md in md_files:
+              if not md.is_file():
+                  missing.append(f"missing file: {md}")
+                  continue
+              text = md.read_text(encoding="utf-8")
+              for m in link_re.finditer(text):
+                  target = m.group(1).strip()
+                  if not target or target.startswith(("#", "http://", "https://", "mailto:")):
+                      continue
+                  path_part = target.split()[0].strip("<>")
+                  path_part = path_part.split("#", 1)[0]
+                  if not path_part:
+                      continue
+                  resolved = (md.parent / path_part).resolve()
+                  checked += 1
+                  if not resolved.exists():
+                      missing.append(f"{md}: broken -> {target}")
+          if missing:
+              print("\n".join(missing))
+              sys.exit(1)
+          print(f"OK: {checked} relative links across {len(md_files)} markdown files")
+          PY
+
+  zephyr-native-sim:
+    name: Zephyr native_sim module build + smoke
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: sentinel_common
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install apt packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            git cmake gperf ccache ninja-build device-tree-compiler wget \
+            xz-utils file make gcc g++ gcc-multilib g++-multilib libsdl2-dev \
+            python3-venv
+
+      - name: Python venv + west
+        run: |
+          set -euo pipefail
+          python3 -m venv "${HOME}/.venv"
+          echo "${HOME}/.venv/bin" >> "${GITHUB_PATH}"
+          "${HOME}/.venv/bin/pip" install -U pip west ninja pyelftools
+
+      - name: Cache Zephyr workspace
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/zephyrproject
+            ~/zephyr-sdk-${{ env.ZEPHYR_SDK_VERSION }}
+          key: zephyr-${{ env.ZEPHYR_VERSION }}-sdk${{ env.ZEPHYR_SDK_VERSION }}-native-${{ hashFiles('sentinel_common/zephyr/REVISION') }}
+
+      - name: Install Zephyr SDK (minimal + host tools)
+        run: |
+          set -euo pipefail
+          SDK_VER="${ZEPHYR_SDK_VERSION}"
+          if [ ! -x "${HOME}/zephyr-sdk-${SDK_VER}/setup.sh" ]; then
+            curl -L --fail \
+              "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v${SDK_VER}/zephyr-sdk-${SDK_VER}_linux-x86_64_minimal.tar.xz" \
+              -o /tmp/zephyr-sdk.tar.xz
+            tar -C "${HOME}" -xf /tmp/zephyr-sdk.tar.xz
+          fi
+          "${HOME}/zephyr-sdk-${SDK_VER}/setup.sh" -t x86_64-zephyr-elf -h -c
+          echo "ZEPHYR_SDK_INSTALL_DIR=${HOME}/zephyr-sdk-${SDK_VER}" >> "${GITHUB_ENV}"
+
+      - name: West workspace (pinned Zephyr)
+        run: |
+          set -euo pipefail
+          mkdir -p "${HOME}/zephyrproject"
+          cd "${HOME}/zephyrproject"
+          if [ ! -d zephyr/.git ]; then
+            west init -m https://github.com/zephyrproject-rtos/zephyr --mr "${ZEPHYR_VERSION}"
+          fi
+          # native_sim needs no HAL modules; update Zephyr tree only.
+          west update zephyr
+          # Zephyr 4.5 refuses pip installs outside a venv (PEP 668).
+          pip install -r zephyr/scripts/requirements-base.txt
+          west zephyr-export
+          echo "ZEPHYR_BASE=${HOME}/zephyrproject/zephyr" >> "${GITHUB_ENV}"
+          git -C zephyr describe --tags --always
+          git -C zephyr rev-parse HEAD
+
+      - name: Validate module layout
+        working-directory: sentinel_common
+        run: |
+          set -euo pipefail
+          test -f zephyr/module.yml
+          grep -q 'name: sentinel_common' zephyr/module.yml
+          grep -q 'dts_root' zephyr/module.yml
+          test -f dts/bindings/vendor-prefixes.txt
+          grep -q '^aderbtech' dts/bindings/vendor-prefixes.txt
+          test -f dts/bindings/serial/aderbtech,sentinel-combus.yaml
+          test -f dts/bindings/sensor/aderbtech,aht20.yaml
+          test -f dts/bindings/sensor/aderbtech,ens160.yaml
+          test -f dts/bindings/sensor/aderbtech,spl07-003.yaml
+          test -f dts/bindings/sensor/aderbtech,veml7700.yaml
+          test -f dts/bindings/sensor/aderbtech,ics43434.yaml
+          test -f dts/bindings/display/aderbtech,st7735.yaml
+          echo "Module layout OK"
+
+      - name: west build native_sim (all drivers + bindings)
+        working-directory: ${{ github.workspace }}/sentinel_common
+        run: |
+          set -euo pipefail
+          cd "${HOME}/zephyrproject"
+          west build -b native_sim \
+            -s "${GITHUB_WORKSPACE}/sentinel_common/templates/zephyr-app" \
+            -d "${GITHUB_WORKSPACE}/sentinel_common/build-native_sim" \
+            -p always -- \
+            -DZEPHYR_EXTRA_MODULES="${GITHUB_WORKSPACE}/sentinel_common"
+
+      - name: Run native_sim smoke binary
+        working-directory: ${{ github.workspace }}/sentinel_common
+        run: |
+          set -euo pipefail
+          BIN=build-native_sim/zephyr/zephyr.exe
+          test -x "${BIN}"
+          # nsi_exit(0) after SMOKE OK; keep a timeout as a safety net.
+          timeout 30 "${BIN}" | tee /tmp/sentinel-smoke.log
+          grep -q 'SMOKE OK' /tmp/sentinel-smoke.log
+
+  zephyr-nucleo-u575:
+    name: Zephyr nucleo_u575zi_q cross-build
+    runs-on: ubuntu-24.04
+    needs: []
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: sentinel_common
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install apt packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            git cmake gperf ccache ninja-build device-tree-compiler wget \
+            xz-utils file make gcc g++ python3-venv
+
+      - name: Python venv + west
+        run: |
+          set -euo pipefail
+          python3 -m venv "${HOME}/.venv"
+          echo "${HOME}/.venv/bin" >> "${GITHUB_PATH}"
+          "${HOME}/.venv/bin/pip" install -U pip west ninja pyelftools
+
+      - name: Cache Zephyr + ARM toolchain
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/zephyrproject
+            ~/zephyr-sdk-${{ env.ZEPHYR_SDK_VERSION }}
+          key: zephyr-${{ env.ZEPHYR_VERSION }}-sdk${{ env.ZEPHYR_SDK_VERSION }}-u575-${{ hashFiles('sentinel_common/zephyr/REVISION') }}
+
+      - name: Install Zephyr SDK (minimal + ARM)
+        run: |
+          set -euo pipefail
+          SDK_VER="${ZEPHYR_SDK_VERSION}"
+          if [ ! -x "${HOME}/zephyr-sdk-${SDK_VER}/setup.sh" ]; then
+            curl -L --fail \
+              "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v${SDK_VER}/zephyr-sdk-${SDK_VER}_linux-x86_64_minimal.tar.xz" \
+              -o /tmp/zephyr-sdk.tar.xz
+            tar -C "${HOME}" -xf /tmp/zephyr-sdk.tar.xz
+          fi
+          if [ ! -x "${HOME}/zephyr-sdk-${SDK_VER}/gnu/arm-zephyr-eabi/bin/arm-zephyr-eabi-gcc" ]; then
+            curl -L --fail \
+              "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v${SDK_VER}/toolchain_gnu_linux-x86_64_arm-zephyr-eabi.tar.xz" \
+              -o /tmp/arm-tc.tar.xz
+            mkdir -p "${HOME}/zephyr-sdk-${SDK_VER}/gnu"
+            tar -C "${HOME}/zephyr-sdk-${SDK_VER}/gnu" -xf /tmp/arm-tc.tar.xz
+          fi
+          test -x "${HOME}/zephyr-sdk-${SDK_VER}/gnu/arm-zephyr-eabi/bin/arm-zephyr-eabi-gcc"
+          "${HOME}/zephyr-sdk-${SDK_VER}/setup.sh" -t arm-zephyr-eabi -h -c
+          echo "ZEPHYR_SDK_INSTALL_DIR=${HOME}/zephyr-sdk-${SDK_VER}" >> "${GITHUB_ENV}"
+
+      - name: West workspace (Zephyr + STM32 HAL)
+        run: |
+          set -euo pipefail
+          mkdir -p "${HOME}/zephyrproject"
+          cd "${HOME}/zephyrproject"
+          if [ ! -d zephyr/.git ]; then
+            west init -m https://github.com/zephyrproject-rtos/zephyr --mr "${ZEPHYR_VERSION}"
+          fi
+          west update zephyr hal_stm32 cmsis cmsis_6
+          pip install -r zephyr/scripts/requirements-base.txt
+          west zephyr-export
+          echo "ZEPHYR_BASE=${HOME}/zephyrproject/zephyr" >> "${GITHUB_ENV}"
+
+      - name: west build nucleo_u575zi_q
+        working-directory: ${{ github.workspace }}/sentinel_common
+        run: |
+          set -euo pipefail
+          cd "${HOME}/zephyrproject"
+          west build -b nucleo_u575zi_q \
+            -s "${GITHUB_WORKSPACE}/sentinel_common/templates/zephyr-app" \
+            -d "${GITHUB_WORKSPACE}/sentinel_common/build-nucleo_u575" \
+            -p always -- \
+            -DZEPHYR_EXTRA_MODULES="${GITHUB_WORKSPACE}/sentinel_common"
+          test -f "${GITHUB_WORKSPACE}/sentinel_common/build-nucleo_u575/zephyr/zephyr.elf"

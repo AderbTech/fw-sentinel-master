@@ -1,0 +1,8 @@
+# Copyright (c) 2026 AderbTech
+# SPDX-License-Identifier: MIT
+
+description: Goertek SPL07-003 digital barometric pressure sensor
+
+compatible: "aderbtech,spl07-003"
+
+include: [sensor-device.yaml, i2c-device.yaml]

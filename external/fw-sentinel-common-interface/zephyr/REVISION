@@ -1,0 +1,12 @@
+# Pinned Zephyr revision for CI and templates/zephyr-app.
+#
+# fw-sentinel-master (cursor/sentinel-master-zephyr-mvp-00c8) floats on
+# `west init --mr main` and documents ESP32-P4 as needing Zephyr ≥ 4.4.
+# This module pins a stable release that meets that floor:
+#
+#   tag:    v4.5.1
+#   commit: 4e66dbffab0d56bca34990519c5d1cdcc98dcf36
+#
+ZEPHYR_SDK_VERSION=1.0.1
+ZEPHYR_VERSION=v4.5.1
+ZEPHYR_COMMIT=4e66dbffab0d56bca34990519c5d1cdcc98dcf36

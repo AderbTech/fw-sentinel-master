@@ -1,0 +1,77 @@
+# Copyright (c) 2026 AderbTech
+# SPDX-License-Identifier: MIT
+#
+# Top-level Kconfig for the sentinel_common Zephyr module.
+
+menuconfig SENTINEL_COMMON
+	bool "Sentinel common interface library"
+	default y
+	help
+	  Dual-mode COMBUS protocol, sensor drivers, and hardware helpers
+	  shared by Sentinel master (ESP32-P4) and COMBUS node firmware.
+
+if SENTINEL_COMMON
+
+config SENTINEL_COMBUS
+	bool "COMBUS protocol library"
+	default y
+	help
+	  Portable C11 COMBUS Rev 0.9 frame codec, master, and slave engines.
+
+config SENTINEL_COMBUS_MASTER
+	bool "COMBUS master (controller) engine"
+	depends on SENTINEL_COMBUS
+	default n
+	help
+	  Enable the COMBUS master transaction, polling, and enrolment engine
+	  used by the SH001 / ESP32-P4 controller.
+
+config SENTINEL_COMBUS_SLAVE
+	bool "COMBUS slave (node) engine"
+	depends on SENTINEL_COMBUS
+	default n
+	help
+	  Enable the COMBUS slave state-machine / command dispatcher used by
+	  STM32U375 COMBUS nodes (SH007–SH014).
+
+menu "Sentinel hardware drivers"
+
+config SENTINEL_DRV_AHT20
+	bool "AHT20 temperature & humidity (I2C 0x38)"
+	default n
+
+config SENTINEL_DRV_ENS160
+	bool "ENS160 IAQ / AQI / TVOC / eCO2 (I2C 0x52/0x53)"
+	default n
+
+config SENTINEL_DRV_SPL07
+	bool "SPL07-003 barometric pressure (I2C 0x76/0x77)"
+	default n
+
+config SENTINEL_DRV_VEML7700
+	bool "VEML7700 ambient light (I2C 0x10)"
+	default n
+
+config SENTINEL_DRV_ICS43434
+	bool "ICS-43434 I2S microphone (RMS → 0.1 dB SPL)"
+	default n
+
+config SENTINEL_DRV_ST7735
+	bool "ST7735 SPI TFT LCD controller"
+	default n
+
+config SENTINEL_DRV_EOL_ZONE
+	bool "EOL zone ADC classifier (SH008)"
+	default n
+
+config SENTINEL_DRV_RS485
+	bool "RS-485 half-duplex DE/RE transport helper"
+	default n
+
+config SENTINEL_DRV_STATUS_LED
+	bool "5-LED status pattern engine + USER_BTN hold"
+	default n
+
+endmenu
+
+endif # SENTINEL_COMMON

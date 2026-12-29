@@ -1,0 +1,15 @@
+/build/
+/build-*/
+/cmake-build-*/
+/.cache/
+*.o
+*.a
+*.elf
+*.map
+*.hex
+*.bin
+.DS_Store
+.idea/
+.vscode/
+*.user
+zephyrproject/
